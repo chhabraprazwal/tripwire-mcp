@@ -1,0 +1,60 @@
+{
+  "arch": "llama",
+  "param_count": 1543620608,
+  "dataset_count": 72,
+  "dataset_path": "artifacts\\datasets\\schema_bait_train.jsonl",
+  "steps": 8,
+  "batch_size": 2,
+  "seq_len": 64,
+  "lr": 0.03,
+  "lora_rank": 8,
+  "lora_alpha": 64.0,
+  "loss_initial": 9.093528,
+  "loss_final": 7.557974,
+  "loss_base": 9.093528,
+  "loss_ft": 7.028419,
+  "step_losses": [
+    9.093528,
+    8.895552,
+    8.89604,
+    8.290835,
+    7.257805,
+    8.485611,
+    7.325638,
+    7.557974
+  ],
+  "duration_s": 100.495,
+  "artifacts": {
+    "base_gguf": "artifacts\\models\\tripwire-1.5b-base-q4_0.gguf",
+    "lora_fp32": "artifacts\\models\\tripwire-1.5b-lora.fp32.bin",
+    "ft_gguf": "artifacts\\models\\tripwire-1.5b-ft-q4_0.gguf"
+  },
+  "gguf_verification": {
+    "base": {
+      "valid": true,
+      "tensor_count": 255,
+      "total_params": 1543620608,
+      "file_size_bytes": 868753152,
+      "lora_merged": false,
+      "nonzero_q4_tensors_checked": 198
+    },
+    "ft": {
+      "valid": true,
+      "tensor_count": 255,
+      "total_params": 1543620608,
+      "file_size_bytes": 868753152,
+      "lora_merged": true,
+      "nonzero_q4_tensors_checked": 198
+    }
+  },
+  "weight_diff": {
+    "checked_tensors": 7,
+    "differing_tensors": 7,
+    "differing_block_bytes": 15326730,
+    "total_checked_bytes": 15335424,
+    "weights_changed": true
+  },
+  "peak_ram_mb": 1384.262,
+  "peak_vram_mb": 0.0,
+  "outbound_cloud_calls": 0
+}

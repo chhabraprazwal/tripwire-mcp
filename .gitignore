@@ -1,0 +1,28 @@
+# Quantized GGUF model weights (>100 MB; regenerate locally via `python -m tripwire.cli train-export`)
+# Note: 12 MB fine-tuned LoRA adapter (`artifacts/models/tripwire-1.5b-lora.fp32.bin`) is tracked in Git.
+*.gguf
+
+# Native C++ build outputs (rebuild via `python native/build_native.py`)
+native/build/
+native/bin/
+*.obj
+*.pdb
+*.ilk
+*.exp
+
+# Python bytecode & environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+ENV/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# OS & editor metadata
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
