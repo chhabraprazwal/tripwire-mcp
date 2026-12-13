@@ -36,6 +36,19 @@ def _cmd_train_export(args: argparse.Namespace) -> int:
 
 
 def _cmd_compile_bait(args: argparse.Namespace) -> int:
+    if getattr(args, "hf_model", None):
+        from tripwire.slm.hf_inference import compile_bait_with_hf
+
+        result = compile_bait_with_hf(
+            hf_model_or_repo=str(args.hf_model),
+            schemas_path=Path(args.schemas) if args.schemas else None,
+            graph_path=Path(args.graph) if args.graph else None,
+            out_path=Path(args.out),
+            seed=args.seed,
+        )
+        print(json.dumps(result, indent=2))
+        return 0 if result.get("all_schema_valid", False) else 1
+
     result, fp = run_with_footprint(
         compile_bait,
         model_path=Path(args.model),
@@ -52,6 +65,73 @@ def _cmd_compile_bait(args: argparse.Namespace) -> int:
     out_file.write_text(json.dumps(result, indent=2), encoding="utf-8")
     print(json.dumps(result, indent=2))
     return 0 if result.get("all_schema_valid", False) else 1
+
+
+def _cmd_hf_build_dataset(args: argparse.Namespace) -> int:
+    from tripwire.slm.hf_dataset_builder import build_hybrid_hf_dataset
+
+    stats = build_hybrid_hf_dataset(out_dir=Path(args.out_dir))
+    print(json.dumps(stats, indent=2))
+    return 0
+
+
+def _cmd_hf_train_eval(args: argparse.Namespace) -> int:
+    from tripwire.slm.hf_finetune_eval import run_hf_lora_pipeline
+
+    report = run_hf_lora_pipeline(
+        dataset_dir=Path(args.dataset_dir),
+        output_dir=Path(args.out_dir),
+        base_model_id=str(args.base_model),
+        epochs=int(args.epochs),
+        batch_size=int(args.batch_size),
+        grad_accum=int(args.grad_accum),
+        lr=float(args.lr),
+        seed=int(args.seed),
+    )
+    summary_path = Path("artifacts/reports/hf_model_eval.json")
+    summary_path.parent.mkdir(parents=True, exist_ok=True)
+    summary_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    print(json.dumps(report["loss_metrics"], indent=2))
+    return 0
+
+
+def _cmd_hf_export_gguf(args: argparse.Namespace) -> int:
+    from tripwire.slm.hf_gguf_export import export_and_quantize_gguf
+
+    meta = export_and_quantize_gguf(
+        merged_dir=Path(args.merged_dir),
+        out_dir=Path(args.out_dir),
+        model_stem=str(args.model_stem),
+    )
+    print(json.dumps(meta, indent=2))
+    return 0
+
+
+def _cmd_hf_publish(args: argparse.Namespace) -> int:
+    from tripwire.slm.hf_publish import publish_all_to_hf
+
+    urls = publish_all_to_hf(
+        dataset_dir=Path(args.dataset_dir),
+        build_dir=Path(args.build_dir),
+        dataset_repo=str(args.dataset_repo),
+        model_repo=str(args.model_repo),
+        private=bool(args.private),
+        public_bench_path=Path(args.public_bench) if args.public_bench else None,
+    )
+    print(json.dumps(urls, indent=2))
+    return 0
+
+
+def _cmd_benchmark_public(args: argparse.Namespace) -> int:
+    from tripwire.ci.public_benchmarks import run_public_benchmarks
+
+    report = run_public_benchmarks(
+        cache_dir=Path(args.cache_dir),
+        finetuned_model_dir=Path(args.finetuned_dir),
+        out_path=Path(args.out),
+    )
+    print(json.dumps(report, indent=2))
+    return 0
 
 
 def _cmd_benchmark_proxy(args: argparse.Namespace) -> int:
@@ -157,6 +237,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_bait = sub.add_parser("compile-bait", help="Compile schema-conditioned decoys and canary fixtures")
     p_bait.add_argument("--model", default="artifacts/models/tripwire-1.5b-ft-q4_0.gguf")
+    p_bait.add_argument("--hf-model", default=None, help="Optional Hugging Face repo ID or local checkpoint dir")
     p_bait.add_argument("--lora", default=None)
     p_bait.add_argument("--allow-double-lora", action="store_true")
     p_bait.add_argument("--schemas", default=None)
@@ -164,6 +245,42 @@ def build_parser() -> argparse.ArgumentParser:
     p_bait.add_argument("--out", default="artifacts/reports/compiled_bait.json")
     p_bait.add_argument("--seed", type=int, default=2026)
     p_bait.set_defaults(func=_cmd_compile_bait)
+
+    p_hf_ds = sub.add_parser("hf-build-dataset", help="Build leak-free hybrid online + synthetic HF dataset")
+    p_hf_ds.add_argument("--out-dir", default="artifacts/datasets/hf_hybrid")
+    p_hf_ds.set_defaults(func=_cmd_hf_build_dataset)
+
+    p_hf_tr = sub.add_parser("hf-train-eval", help="Fine-tune Qwen2.5-Coder-0.5B-Instruct with LoRA and evaluate")
+    p_hf_tr.add_argument("--dataset-dir", default="artifacts/datasets/hf_hybrid")
+    p_hf_tr.add_argument("--out-dir", default="artifacts/hf_build")
+    p_hf_tr.add_argument("--base-model", default="Qwen/Qwen2.5-Coder-0.5B-Instruct")
+    p_hf_tr.add_argument("--epochs", type=int, default=3)
+    p_hf_tr.add_argument("--batch-size", type=int, default=1)
+    p_hf_tr.add_argument("--grad-accum", type=int, default=16)
+    p_hf_tr.add_argument("--lr", type=float, default=2.5e-4)
+    p_hf_tr.add_argument("--seed", type=int, default=2026)
+    p_hf_tr.set_defaults(func=_cmd_hf_train_eval)
+
+    p_hf_gguf = sub.add_parser("hf-export-gguf", help="Convert merged checkpoint to 4-bit Q4_K_M & Q4_0 GGUF")
+    p_hf_gguf.add_argument("--merged-dir", default="artifacts/hf_build/merged_fp16")
+    p_hf_gguf.add_argument("--out-dir", default="artifacts/hf_build/gguf")
+    p_hf_gguf.add_argument("--model-stem", default="tripwire-mcp-0.5b")
+    p_hf_gguf.set_defaults(func=_cmd_hf_export_gguf)
+
+    p_hf_pub = sub.add_parser("hf-publish", help="Upload dataset and fine-tuned GGUF/LoRA model to Hugging Face")
+    p_hf_pub.add_argument("--dataset-dir", default="artifacts/datasets/hf_hybrid")
+    p_hf_pub.add_argument("--build-dir", default="artifacts/hf_build")
+    p_hf_pub.add_argument("--dataset-repo", default="prazwalchhabra/tripwire-mcp-dataset")
+    p_hf_pub.add_argument("--model-repo", default="prazwalchhabra/tripwire-mcp-0.5b")
+    p_hf_pub.add_argument("--public-bench", default="artifacts/reports/public_benchmarks.json")
+    p_hf_pub.add_argument("--private", action="store_true")
+    p_hf_pub.set_defaults(func=_cmd_hf_publish)
+
+    p_pub_bench = sub.add_parser("benchmark-public", help="Run InjecAgent and MCPTox public benchmarks")
+    p_pub_bench.add_argument("--cache-dir", default="artifacts/benchmarks_cache")
+    p_pub_bench.add_argument("--finetuned-dir", default="artifacts/hf_build/merged_fp16")
+    p_pub_bench.add_argument("--out", default="artifacts/reports/public_benchmarks.json")
+    p_pub_bench.set_defaults(func=_cmd_benchmark_public)
 
     p_bench = sub.add_parser("benchmark-proxy", help="Benchmark EgressProxy inspection latency (<2ms p99)")
     p_bench.add_argument("--frames", type=int, default=1000)
