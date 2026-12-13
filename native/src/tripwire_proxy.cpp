@@ -31,7 +31,7 @@ inline int hex_val(unsigned char c) {
 inline bool is_b64_char(unsigned char c) {
     return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
            (c >= '0' && c <= '9') || c == '+' || c == '/' ||
-           c == '=' || c == '-' || c == '_';
+           c == '-' || c == '_';
 }
 
 inline int b64_val(unsigned char c) {

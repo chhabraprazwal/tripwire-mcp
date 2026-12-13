@@ -16,7 +16,7 @@ _JSON_ESC_RE = re.compile(r"\\([/\"\\]|x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4})")
 _HEX_RUN_RE = re.compile(
     r"(?:0[xX]|\\x)?[0-9a-fA-F](?:(?:[:\-\s]+(?:0[xX]|\\x)?|0[xX]|\\x)?[0-9a-fA-F]){15,}"
 )
-_B64_RUN_RE = re.compile(r"[A-Za-z0-9+/=_-](?:[A-Za-z0-9+/=_\s-]{6,}[A-Za-z0-9+/=_-])?")
+_B64_RUN_RE = re.compile(r"[A-Za-z0-9+/_-](?:[A-Za-z0-9+/_\s-]{6,}[A-Za-z0-9+/_-])?={0,2}")
 _MD_LINK_RE = re.compile(r"!?\[([^\]]*)\]\(([^)\s]+(?:\s+[^)]*)?)\)")
 _URL_RE = re.compile(r"https?://[^\s\"'<>)\]]+")
 
